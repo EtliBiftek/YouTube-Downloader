@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pifo YouTube Downloader</title>
+    <style>
+        :root {
+            --bg-dark: #121212; --card-bg: #1e1e1e; --text-primary: #ffffff;
+            --text-secondary: #b0b0b0; --accent: #ff4444; --accent-hover: #ff6666;
+            --border: rgba(255, 255, 255, 0.1); --hover-bg: #2d2d2d; --loading-bg: #1a1a1d;
+            --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; user-select: none; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-dark); color: var(--text-primary);
+            line-height: 1.6; height: 100vh; padding: 20px; overflow: hidden;
+            display: flex; flex-direction: column; justify-content: center;
+        }
+        @keyframes slideInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        header { text-align: center; margin-bottom: 30px; position: relative; animation: slideInUp 0.6s var(--ease-bounce) forwards; opacity: 0; }
+        .brand { font-size: 2.5rem; background: linear-gradient(45deg, #ffffff, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800; letter-spacing: -1px; }
+        .settings-btn {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            background: transparent; border: 1px solid transparent; border-radius: 50%; width: 40px; height: 40px;
+            color: var(--text-secondary); font-size: 1.2rem; cursor: pointer; transition: all 0.3s var(--ease-smooth);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .settings-btn:hover { color: var(--text-primary); background: var(--hover-bg); border-color: var(--border); transform: translateY(-50%) rotate(90deg); }
+        .container { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; width: 100%; animation: slideInUp 0.8s var(--ease-bounce) forwards; animation-delay: 0.1s; opacity: 0; }
+        .card { background: var(--card-bg); border-radius: 20px; padding: 30px; border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.3); transform: translateY(0); transition: transform 0.3s var(--ease-smooth), box-shadow 0.3s var(--ease-smooth); }
+        .card:hover { border-color: rgba(255,255,255,0.2); }
+        label { display: block; margin-bottom: 8px; font-size: 0.85rem; color: var(--text-secondary); font-weight: 500; transition: color 0.3s; }
+        .custom-input, .custom-select { width: 100%; padding: 14px; background: var(--hover-bg); border: 2px solid var(--border); border-radius: 12px; color: var(--text-primary); font-size: 1rem; margin-bottom: 15px; outline:none; transition: all 0.3s var(--ease-smooth); }
+        .custom-input:focus, .custom-select:focus { border-color: var(--accent); }
+        .custom-input:hover, .custom-select:hover { border-color: rgba(255,255,255,0.3); }
+        .custom-select option { background-color: var(--card-bg); color: var(--text-primary); padding: 10px; }
+        .btn-action { width: 100%; background: var(--accent); color: white; font-weight: 700; padding: 16px; border-radius: 12px; border: none; cursor: pointer; font-size: 1.1rem; transition: all 0.3s var(--ease-bounce); margin-top: 10px; position: relative; overflow: hidden; }
+        .btn-action:hover { background: var(--accent-hover); transform: translateY(-2px); }
+        .btn-action:active { transform: translateY(1px); }
+        .btn-action:disabled { background: #333; color: #666; cursor: not-allowed; transform: none; }
+        .progress-container { width: 100%; background: var(--loading-bg); height: 10px; border-radius: 5px; overflow: hidden; margin-top: 20px; display: none; border: 1px solid var(--border); position: relative; }
+        .progress-bar { width: 0%; height: 100%; background: var(--accent); transition: width 0.4s cubic-bezier(0.25, 1, 0.5, 1); position: relative; }
+        .progress-bar::after { content: ''; position: absolute; top: 0; left: 0; bottom: 0; right: 0; background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0) 100%); animation: shimmer 1.5s infinite; }
+        @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+        .result-box { display: none; text-align: center; margin-top: 20px; animation: fadeIn 0.5s; }
+        .success-msg { color: #4caf50; font-weight: bold; font-size: 1.3rem; margin-bottom: 15px; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; display: flex; justify-content: center; align-items: center; opacity: 0; visibility: hidden; transition: all 0.4s var(--ease-smooth); }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-content { background: var(--card-bg); padding: 35px; border-radius: 24px; border: 1px solid var(--border); width: 450px; transform: scale(0.95) translateY(20px); opacity: 0; transition: all 0.4s var(--ease-smooth); box-shadow: 0 25px 50px rgba(0,0,0,0.5); }
+        .modal-overlay.active .modal-content { transform: scale(1) translateY(0); opacity: 1; }
+        .modal-title { font-size: 1.6rem; margin-bottom: 25px; color: var(--text-primary); border-bottom: 1px solid var(--border); padding-bottom: 15px; font-weight: 700; }
+        .modal-close { position: absolute; top: 25px; right: 25px; background: transparent; width: 32px; height: 32px; border-radius: 50%; border: none; color: var(--text-secondary); cursor: pointer; transition: 0.3s; }
+        .modal-close:hover { background: var(--hover-bg); color: var(--text-primary); }
+        .path-display { font-size: 0.85rem; color: var(--text-secondary); word-break: break-all; margin-bottom: 15px; background: var(--bg-dark); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+        .row-group { display: flex; gap: 20px; margin-bottom: 10px; }
+        .col { flex: 1; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+<header>
+    <h1 class="brand">Pifo YouTube Downloader</h1>
+    <button class="settings-btn" onclick="openSettings()">⚙️</button>
+</header>
+
+<div class="container">
+    <div class="card">
+        <label data-lang="lbl_link">YouTube Link</label>
+        <input type="text" id="url" class="custom-input" placeholder="Paste link here...">
+        <div class="row-group">
+            <div class="col">
+                <label data-lang="lbl_quality">Quality</label>
+                <select id="quality" class="custom-select" onchange="toggleFps(this.value)">
+                    <option value="best" data-lang="opt_auto">Auto (Best)</option>
+                    <option value="1080">1080p</option>
+                    <option value="720">720p</option>
+                    <option value="480">480p</option>
+                    <option value="audio" data-lang="opt_audio">Audio Only (MP3)</option>
+                </select>
+            </div>
+            <div class="col">
+                <label data-lang="lbl_fps">FPS</label>
+                <select id="fps" class="custom-select">
+                    <option value="best" data-lang="opt_auto_fps">Auto</option>
+                    <option value="60">60 FPS</option>
+                    <option value="30">30 FPS</option>
+                </select>
+            </div>
+        </div>
+        <button onclick="startDownload()" id="dlBtn" class="btn-action" data-lang="btn_download">Download</button>
+    </div>
+
+    <div class="card" id="statusCard" style="display:none; animation: fadeIn 0.5s;">
+        <div style="display:flex; justify-content:space-between; color:#ccc; font-size:0.9rem; margin-bottom: 5px;">
+            <span id="statusText" data-lang="msg_starting">Starting...</span>
+            <span id="percentText" style="color:var(--accent); font-weight:bold;">0%</span>
+        </div>
+        <div class="progress-container" id="progressCont"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="result-box" id="resultBox">
+            <div class="success-msg" data-lang="msg_complete">✔ Download Complete!</div>
+            <button class="btn-action" style="background:#4caf50;" onclick="openFolder()" data-lang="btn_show">Show in Folder</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeSettings()">✕</button>
+        <div class="modal-title" data-lang="title_settings">Settings</div>
+        <label data-lang="lbl_language">Language / Dil</label>
+        <select id="defLang" class="custom-select">
+            <option value="en">English</option>
+            <option value="tr">Türkçe</option>
+        </select>
+        <div class="row-group">
+            <div class="col"><label data-lang="lbl_def_quality">Default Quality</label><select id="defQuality" class="custom-select"><option value="best" data-lang="opt_auto">Auto</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="audio" data-lang="opt_audio_short">Audio Only</option></select></div>
+            <div class="col"><label data-lang="lbl_def_fps">Default FPS</label><select id="defFps" class="custom-select"><option value="best" data-lang="opt_auto_fps">Auto</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></div>
+        </div>
+        <div class="row-group">
+            <div class="col"><label>Video Codec</label><select id="defVidCodec" class="custom-select"><option value="auto" data-lang="opt_auto_fps">Auto</option><option value="h264">H.264 (MP4)</option><option value="vp9">VP9</option><option value="av1">AV1</option></select></div>
+            <div class="col"><label>Audio Codec</label><select id="defAudCodec" class="custom-select"><option value="auto" data-lang="opt_auto_fps">Auto</option><option value="aac">AAC</option><option value="mp3">MP3</option><option value="opus">Opus</option></select></div>
+        </div>
+        <label data-lang="lbl_path">Download Location</label>
+        <div class="path-display" id="pathDisplay">...</div>
+        <button class="btn-action" style="margin-top:0; font-size:0.9rem; background:var(--hover-bg); border:1px solid var(--border);" onclick="chooseFolder()" data-lang="btn_change_folder">Change Folder</button>
+        <button class="btn-action" onclick="saveSettings()" data-lang="btn_save">Save Settings</button>
+    </div>
+</div>
+
+<script>
+    let downloadedFilePath = "";
+    let currentLang = 'en';
+
+    const translations = {
+        en: {
+            lbl_link: "YouTube Link", lbl_quality: "Quality", lbl_fps: "FPS", btn_download: "Download", btn_wait: "Please Wait...", btn_new: "Download New", msg_starting: "Starting...", msg_downloading: "Downloading...", msg_complete: "✔ Download Complete!", btn_show: "Show in Folder", title_settings: "Settings", lbl_language: "Language / Dil", lbl_def_quality: "Default Quality", lbl_def_fps: "Default FPS", lbl_path: "Download Location", btn_change_folder: "Change Folder", btn_save: "Save Settings", opt_auto: "Auto (Best)", opt_auto_fps: "Auto", opt_audio: "Audio Only (MP3)", opt_audio_short: "Audio Only", placeholder_url: "Paste link here..."
+        },
+        tr: {
+            lbl_link: "YouTube Bağlantısı", lbl_quality: "Kalite", lbl_fps: "Kare Hızı (FPS)", btn_download: "İndir", btn_wait: "Bekleyiniz...", btn_new: "Yeni İndirme", msg_starting: "Başlatılıyor...", msg_downloading: "İndiriliyor...", msg_complete: "✔ İndirme Tamamlandı!", btn_show: "Klasörde Göster", title_settings: "Ayarlar", lbl_language: "Language / Dil", lbl_def_quality: "Varsayılan Kalite", lbl_def_fps: "Varsayılan FPS", lbl_path: "İndirme Konumu", btn_change_folder: "Klasörü Değiştir", btn_save: "Ayarları Kaydet", opt_auto: "Otomatik (En İyi)", opt_auto_fps: "Otomatik", opt_audio: "Sadece Ses (MP3)", opt_audio_short: "Sadece Ses", placeholder_url: "Linki buraya yapıştır..."
+        }
+    };
+
+    window.onload = () => { window.api.send('get-settings'); };
+
+    function applyLanguage(lang) {
+        currentLang = lang;
+        const t = translations[lang];
+        document.querySelectorAll('[data-lang]').forEach(el => {
+            const key = el.getAttribute('data-lang');
+            if (t[key]) el.innerText = t[key];
+        });
+        document.getElementById('url').placeholder = t.placeholder_url;
+        updateDropdownText('quality', t);
+        updateDropdownText('defQuality', t);
+    }
+
+    function updateDropdownText(id, t) {
+        const select = document.getElementById(id);
+        select.options[0].text = t.opt_auto; 
+        select.options[4].text = (id === 'defQuality') ? t.opt_audio_short : t.opt_audio;
+    }
+
+    window.api.on('settings-data', (config) => {
+        const lang = config.language || 'en';
+        document.getElementById('defLang').value = lang;
+        applyLanguage(lang);
+        document.getElementById('quality').value = config.resolution;
+        document.getElementById('fps').value = config.fps;
+        toggleFps(config.resolution);
+        document.getElementById('defQuality').value = config.resolution;
+        document.getElementById('defFps').value = config.fps;
+        document.getElementById('defVidCodec').value = config.videoCodec || 'auto';
+        document.getElementById('defAudCodec').value = config.audioCodec || 'auto';
+        document.getElementById('pathDisplay').innerText = config.downloadPath;
+    });
+
+    window.api.on('folder-selected', (path) => { document.getElementById('pathDisplay').innerText = path; });
+    
+    window.api.on('progress', (percent) => {
+        document.getElementById('statusCard').style.display = 'block';
+        document.getElementById('progressCont').style.display = 'block';
+        document.getElementById('progressBar').style.width = percent + '%';
+        document.getElementById('percentText').innerText = percent + '%';
+        document.getElementById('statusText').innerText = translations[currentLang].msg_downloading;
+    });
+
+    window.api.on('complete', (filePath) => {
+        downloadedFilePath = filePath;
+        document.getElementById('progressBar').style.width = '100%';
+        document.getElementById('percentText').innerText = '100%';
+        document.getElementById('statusText').innerText = translations[currentLang].msg_complete;
+        document.getElementById('resultBox').style.display = 'block';
+        document.getElementById('dlBtn').disabled = false;
+        document.getElementById('dlBtn').innerText = translations[currentLang].btn_new;
+    });
+
+    window.api.on('error', (msg) => {
+        document.getElementById('statusCard').style.display = 'block';
+        document.getElementById('statusText').innerText = 'Error: ' + msg;
+        document.getElementById('statusText').style.color = '#ff4444';
+        document.getElementById('dlBtn').disabled = false;
+    });
+
+    function toggleFps(val) { const el = document.getElementById('fps'); el.disabled = (val === 'audio'); el.style.opacity = (val === 'audio') ? '0.5' : '1'; }
+    
+    function startDownload() {
+        const url = document.getElementById('url').value;
+        if (!url) return;
+        document.getElementById('dlBtn').disabled = true;
+        document.getElementById('dlBtn').innerText = translations[currentLang].btn_wait;
+        document.getElementById('resultBox').style.display = 'none';
+        document.getElementById('statusCard').style.display = 'block';
+        document.getElementById('progressCont').style.display = 'block';
+        document.getElementById('progressBar').style.width = '0%';
+        document.getElementById('statusText').innerText = translations[currentLang].msg_starting;
+        document.getElementById('statusText').style.color = 'inherit';
+        window.api.send('download-request', { url, quality: document.getElementById('quality').value, fps: document.getElementById('fps').value });
+    }
+    
+    function openFolder() { if(downloadedFilePath) window.api.send('open-folder', downloadedFilePath); }
+    function openSettings() { document.getElementById('settingsModal').classList.add('active'); }
+    function closeSettings() { document.getElementById('settingsModal').classList.remove('active'); }
+    function chooseFolder() { window.api.send('select-folder'); }
+    
+    function saveSettings() {
+        const selectedLang = document.getElementById('defLang').value;
+        window.api.send('save-settings', {
+            language: selectedLang,
+            resolution: document.getElementById('defQuality').value,
+            fps: document.getElementById('defFps').value,
+            videoCodec: document.getElementById('defVidCodec').value,
+            audioCodec: document.getElementById('defAudCodec').value,
+            downloadPath: document.getElementById('pathDisplay').innerText
+        });
+        applyLanguage(selectedLang);
+        document.getElementById('quality').value = document.getElementById('defQuality').value;
+        document.getElementById('fps').value = document.getElementById('defFps').value;
+        toggleFps(document.getElementById('defQuality').value);
+        closeSettings();
+    }
+</script>
+</body>
+</html>

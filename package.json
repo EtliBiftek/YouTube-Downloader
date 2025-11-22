@@ -1,0 +1,40 @@
+{
+  "name": "pifo-youtube-downloader",
+  "version": "1.0.0",
+  "description": "A YouTube Downloader.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "author": "Pifo",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "build": {
+    "appId": "com.pifo.downloader",
+    "productName": "Pifo YouTube Downloader",
+    "copyright": "Pifo",
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "extraResources": [
+      {
+        "from": "./bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "tree-kill": "^1.2.2"
+  }
+}
